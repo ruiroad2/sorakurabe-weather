@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>そらくらべ天気</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2b7fc4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
@@ -54,6 +57,12 @@ h2 { font-size: 1.05rem; font-weight: 700; }
 .num { font-variant-numeric: tabular-nums; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#install {
+  border: 2px solid var(--sky); background: var(--surface); color: var(--sky); border-radius: 999px;
+  padding: 6px 14px; font-family: var(--display); font-weight: 700; font-size: .85rem; cursor: pointer; white-space: nowrap;
+}
 
 /* search */
 .search { position: relative; }
@@ -140,7 +149,7 @@ footer a { color: var(--sky); }
 </head>
 <body>
 <main>
-  <header><h1>そらくらべ<span>天気</span></h1></header>
+  <header class="top"><h1>そらくらべ<span>天気</span></h1><button id="install" type="button" hidden>アプリを入れる</button></header>
 
   <section class="search" aria-label="地域をさがす">
     <form id="f" autocomplete="off">
@@ -474,6 +483,25 @@ footer a { color: var(--sky); }
   let start = DEFAULT;
   try { const s = JSON.parse(localStorage.getItem("sorakurabe.place")); if (s && s.latitude != null) start = s; } catch (_) {}
   load(start);
+
+  // ---- install as an app (Android Chrome etc.) ----
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    installEvt = e;
+    $("install").hidden = false;
+  });
+  $("install").addEventListener("click", async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice.catch(() => {});
+    installEvt = null;
+    $("install").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { $("install").hidden = true; });
 })();
 </script>
 </body>

@@ -1,0 +1,15 @@
+{
+  "name": "そらくらべ天気",
+  "short_name": "そらくらべ",
+  "description": "6つの天気予報をくらべて、当たりやすい予報を出す天気アプリ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef4f8",
+  "theme_color": "#2b7fc4",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

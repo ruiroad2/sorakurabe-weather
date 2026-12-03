@@ -461,12 +461,16 @@ footer a { color: var(--sky); }
     const t = days[0];
     $("today").classList.remove("skeleton");
     $("placeName").textContent = [place.name, place.admin1 && place.admin1 !== place.name ? place.admin1 : null].filter(Boolean).join("・");
-    const nowT = median(MODELS.map(m => data.current?.["temperature_2m_" + m.id]));
-    const nowC = consensusCat(MODELS.map(m => cat(data.current?.["weather_code_" + m.id])));
-    const hm = data.current?.time?.slice(11, 16);
+    // "now" = the 6-forecast consensus for the current hour (same as the hourly row's いま)
+    const nowTime = data.current?.time;
+    const nowHr = nowTime ? +nowTime.slice(11, 13) : null;
+    const nowSlot = nowTime ? (hoursByDate[nowTime.slice(0, 10)] || []).find(x => x.hour === nowHr) : null;
+    const nowT = nowSlot?.temp ?? data.current?.temperature_2m ?? null;
+    const nowC = nowSlot?.cat ?? cat(data.current?.weather_code);
+    const hm = nowTime?.slice(11, 16);
     $("updated").textContent = hm ? `${hm} 現在` : "";
-    $("nowIcon").innerHTML = icon(nowC || t.cat);
-    $("nowTemp").textContent = `${r0(nowT ?? t.tmax)}°`;
+    $("nowIcon").innerHTML = icon(nowC || t.cat, nowHr != null && (nowHr < 6 || nowHr >= 18));
+    $("nowTemp").textContent = `${r0(nowT)}°`;
     $("nowWx").textContent = `いま ${CAT[nowC || t.cat]?.label ?? ""} ／ 今日 ${CAT[t.cat]?.label ?? ""}`;
     $("nowHL").innerHTML = `最高 <span class="hi">${r0(t.tmax)}°</span>　最低 <span class="lo">${r0(t.tmin)}°</span>`;
     $("fRain").textContent = t.pop == null ? "--" : `${Math.round(t.pop / 10) * 10}%`;

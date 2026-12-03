@@ -207,6 +207,12 @@ footer a { color: var(--sky); }
     <p class="advice" id="advice">　</p>
   </section>
 
+  <section class="hourly" aria-labelledby="hrTitle">
+    <h2 id="hrTitle">1時間ごとの天気</h2>
+    <div class="hours" id="hours" tabindex="0" aria-label="1時間ごとの天気（横にスクロール）"></div>
+    <p class="hint">横にスワイプすると、先の時間が見られます。</p>
+  </section>
+
   <section class="radar" aria-labelledby="rdTitle">
     <div class="radarHead"><h2 id="rdTitle">雨雲レーダー</h2><small id="rdTime">読み込み中…</small></div>
     <div id="map" role="img" aria-label="雨雲レーダーの地図"></div>
@@ -220,12 +226,6 @@ footer a { color: var(--sky); }
   <section aria-labelledby="wk">
     <h2 id="wk" style="margin-bottom:8px">7日間の予報 <small style="font-weight:500;color:var(--muted);font-size:.8rem">（日付をタップで予報会社ごとに比較）</small></h2>
     <div class="week" id="week"></div>
-  </section>
-
-  <section class="hourly" aria-labelledby="hrTitle">
-    <h2 id="hrTitle">1時間ごとの天気</h2>
-    <div class="hours" id="hours" tabindex="0" aria-label="1時間ごとの天気（横にスクロール）"></div>
-    <p class="hint">横にスワイプすると、先の時間が見られます。</p>
   </section>
 
   <section class="compare" aria-labelledby="cmpTitle">

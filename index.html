@@ -7,6 +7,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#2b7fc4">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
@@ -128,6 +130,33 @@ button { font: inherit; color: inherit; }
 .dot { width: 10px; height: 10px; border-radius: 50%; }
 .dot.high { background: var(--good); } .dot.mid { background: var(--warn); } .dot.low { background: var(--bad); }
 
+/* radar */
+.radar { background: var(--surface); border-radius: 20px; padding: 18px; border: 1px solid var(--line); display: grid; gap: 10px; }
+.radarHead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.radarHead small { color: var(--muted); font-variant-numeric: tabular-nums; }
+#map { height: 300px; border-radius: 14px; overflow: hidden; position: relative; z-index: 0; background: var(--bg); }
+.radarCtl { display: flex; gap: 10px; align-items: center; }
+#rdPlay {
+  border: 2px solid var(--sky); background: var(--surface); color: var(--sky); border-radius: 999px;
+  padding: 4px 14px; font-family: var(--display); font-weight: 700; font-size: .85rem; cursor: pointer; white-space: nowrap;
+}
+#rdSlider { flex: 1; min-width: 0; accent-color: var(--sky); }
+
+/* hourly */
+.hourly { background: var(--surface); border-radius: 20px; padding: 18px; border: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.hour {
+  flex: 0 0 60px; display: grid; justify-items: center; gap: 2px; padding: 8px 4px;
+  border-radius: 12px; background: var(--bg); scroll-snap-align: start;
+}
+.hour.now { background: var(--sky-soft); box-shadow: inset 0 0 0 2px var(--sky); }
+.hour svg { width: 34px; height: 34px; }
+.hour .h { font-size: .8rem; color: var(--muted); }
+.hour .tp { font-weight: 700; }
+.hour .pp { font-size: .75rem; color: var(--rain); }
+.hour .pp.dry { color: var(--muted); }
+.hint { margin: 0; color: var(--muted); font-size: .8rem; }
+
 /* compare */
 .compare { background: var(--surface); border-radius: 20px; padding: 18px; border: 1px solid var(--line); display: grid; gap: 10px; }
 .compare p { margin: 0; color: var(--muted); font-size: .88rem; }
@@ -178,9 +207,25 @@ footer a { color: var(--sky); }
     <p class="advice" id="advice">　</p>
   </section>
 
+  <section class="radar" aria-labelledby="rdTitle">
+    <div class="radarHead"><h2 id="rdTitle">雨雲レーダー</h2><small id="rdTime">読み込み中…</small></div>
+    <div id="map" role="img" aria-label="雨雲レーダーの地図"></div>
+    <div class="radarCtl">
+      <button id="rdPlay" type="button">▶ 動かす</button>
+      <input id="rdSlider" type="range" min="0" max="0" value="0" aria-label="レーダーの時刻">
+    </div>
+    <p class="hint">色がついているところが雨雲です（青→黄→赤の順に強い雨）。「動かす」で、ここ2時間の雨雲の動きが見られます。</p>
+  </section>
+
   <section aria-labelledby="wk">
     <h2 id="wk" style="margin-bottom:8px">7日間の予報 <small style="font-weight:500;color:var(--muted);font-size:.8rem">（日付をタップで予報会社ごとに比較）</small></h2>
     <div class="week" id="week"></div>
+  </section>
+
+  <section class="hourly" aria-labelledby="hrTitle">
+    <h2 id="hrTitle">1時間ごとの天気</h2>
+    <div class="hours" id="hours" tabindex="0" aria-label="1時間ごとの天気（横にスクロール）"></div>
+    <p class="hint">横にスワイプすると、先の時間が見られます。</p>
   </section>
 
   <section class="compare" aria-labelledby="cmpTitle">
@@ -247,12 +292,13 @@ footer a { color: var(--sky); }
       return `<line x1="${cx + r1 * Math.cos(a)}" y1="${cy + r1 * Math.sin(a)}" x2="${cx + r2 * Math.cos(a)}" y2="${cy + r2 * Math.sin(a)}" stroke="var(--sun)" stroke-width="3" stroke-linecap="round"/>`; }).join("");
   const cloud = (dx, dy, fill) => `<path transform="translate(${dx} ${dy})" d="M14 42h30a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 14 42z" fill="${fill}"/>`;
   const drops = (n, color) => Array.from({ length: n }, (_, i) => `<line x1="${22 + i * 10}" y1="50" x2="${19 + i * 10}" y2="58" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`).join("");
-  function icon(c) {
+  const moon = (s, dx, dy) => `<path transform="translate(${dx} ${dy}) scale(${s})" d="M40 46A16 16 0 1 1 40 18A14 14 0 0 0 40 46z" fill="var(--sun)"/>`;
+  function icon(c, night) {
     let inner = "";
     const cl = "var(--muted)";
     switch (c) {
-      case "clear": inner = sun(32, 32, 12); break;
-      case "partly": inner = sun(24, 22, 9) + cloud(6, 10, cl); break;
+      case "clear": inner = night ? moon(1, 0, 0) : sun(32, 32, 12); break;
+      case "partly": inner = (night ? moon(.7, 4, -2) : sun(24, 22, 9)) + cloud(6, 10, cl); break;
       case "cloudy": inner = cloud(2, 6, cl); break;
       case "fog": inner = cloud(2, 0, cl) + [44, 51, 58].map(y => `<line x1="12" y1="${y}" x2="52" y2="${y}" stroke="${cl}" stroke-width="3" stroke-linecap="round"/>`).join(""); break;
       case "drizzle": inner = cloud(2, 2, cl) + drops(2, "var(--rain)"); break;
@@ -322,6 +368,7 @@ footer a { color: var(--sky); }
       latitude: p.latitude, longitude: p.longitude, timezone: "auto", forecast_days: "7",
       daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
       current: "temperature_2m,weather_code",
+      hourly: "temperature_2m,weather_code,precipitation_probability,precipitation",
       models: MODELS.map(m => m.id).join(","),
     });
     const res = await fetch("https://api.open-meteo.com/v1/forecast?" + params);
@@ -330,7 +377,35 @@ footer a { color: var(--sky); }
   }
 
   // ---- state & render ----
-  let place = null, data = null, days = [], sel = 0;
+  let place = null, data = null, days = [], hoursByDate = {}, sel = 0;
+
+  // hourly consensus, grouped by date ("2026-12-03" → [{hour, temp, cat, pop, mm}])
+  function buildHours(j) {
+    const h = j.hourly, out = {};
+    if (!h) return out;
+    h.time.forEach((t, k) => {
+      const per = MODELS.map(m => ({
+        temp: h["temperature_2m_" + m.id]?.[k] ?? null,
+        code: h["weather_code_" + m.id]?.[k] ?? null,
+        pop: h["precipitation_probability_" + m.id]?.[k] ?? null,
+        mm: h["precipitation_" + m.id]?.[k] ?? null,
+      })).filter(x => x.temp != null);
+      if (!per.length) return;
+      const mms = per.map(x => x.mm == null ? null : Math.max(0, x.mm));
+      const pops = valid(per.map(x => x.pop));
+      const wet = valid(mms);
+      const wetShare = wet.length ? wet.filter(v => v >= 0.2).length / wet.length * 100 : null;
+      const pop = pops.length && wetShare != null ? (mean(pops) + wetShare) / 2 : (pops.length ? mean(pops) : wetShare);
+      const d = t.slice(0, 10);
+      (out[d] ||= []).push({
+        hour: +t.slice(11, 13),
+        temp: median(per.map(x => x.temp)),
+        cat: consensusCat(per.map(x => cat(x.code))),
+        pop, mm: median(mms),
+      });
+    });
+    return out;
+  }
 
   function build(j) {
     const d = j.daily;
@@ -409,7 +484,30 @@ footer a { color: var(--sky); }
         <i class="dot ${d.conf}" title="一致度 ${CONF_LABEL[d.conf]}"></i>
       </button>`;
     }).join("");
-    renderCompare();
+    renderDetail();
+  }
+
+  function renderDetail() { renderHours(); renderCompare(); }
+
+  function renderHours() {
+    const d = days[sel], f = fmtDate(d.date, sel);
+    $("hrTitle").textContent = `1時間ごとの天気：${f.top} ${f.sub}`;
+    let list = hoursByDate[d.date] || [];
+    const nowH = data.current?.time && data.current.time.slice(0, 10) === d.date ? +data.current.time.slice(11, 13) : null;
+    if (nowH != null) list = list.filter(x => x.hour >= nowH);
+    const box = $("hours");
+    if (!list.length) { box.innerHTML = `<p class="hint">この日の1時間ごとの予報はありません。</p>`; return; }
+    box.innerHTML = list.map(x => {
+      const isNow = x.hour === nowH;
+      const p = x.pop == null ? null : Math.round(x.pop / 10) * 10;
+      return `<div class="hour${isNow ? " now" : ""}">
+        <span class="h">${isNow ? "いま" : x.hour + "時"}</span>
+        ${icon(x.cat, x.hour < 6 || x.hour >= 18)}
+        <span class="tp num">${r0(x.temp)}°</span>
+        <span class="pp num${p != null && p < 20 ? " dry" : ""}">☂${p == null ? "--" : p + "%"}</span>
+      </div>`;
+    }).join("");
+    box.scrollLeft = 0;
   }
 
   function renderCompare() {
@@ -427,7 +525,57 @@ footer a { color: var(--sky); }
     const b = e.target.closest(".day"); if (!b) return;
     sel = +b.dataset.i;
     document.querySelectorAll(".day").forEach(x => x.setAttribute("aria-pressed", x === b));
-    renderCompare();
+    renderDetail();
+  });
+
+  // ---- rain radar (RainViewer frames on an OpenStreetMap base map) ----
+  let map = null, marker = null, radarLayers = [], frames = [], frameIdx = 0, timer = null;
+  function showFrame(i) {
+    frameIdx = i;
+    radarLayers.forEach((l, k) => l.setOpacity(k === i ? 0.75 : 0));
+    $("rdSlider").value = i;
+    const d = new Date(frames[i].time * 1000);
+    const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+    $("rdTime").textContent = i === frames.length - 1 ? `${hm}（最新）` : hm;
+  }
+  function stopPlay() { clearInterval(timer); timer = null; $("rdPlay").textContent = "▶ 動かす"; }
+  async function initRadar(p) {
+    if (!window.L) { $("rdTime").textContent = "地図を読みこめませんでした"; return; }
+    map = L.map("map", { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false })
+      .setView([p.latitude, p.longitude], 7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 12, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(map);
+    marker = L.circleMarker([p.latitude, p.longitude], { radius: 7, color: "#fff", weight: 2, fillColor: "#c2463a", fillOpacity: 1 }).addTo(map);
+    try {
+      const j = await fetch("https://api.rainviewer.com/public/weather-maps.json").then(r => r.json());
+      frames = j.radar?.past || [];
+      if (!frames.length) throw new Error("no frames");
+      radarLayers = frames.map(f => L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+        opacity: 0, maxNativeZoom: 7, maxZoom: 12,
+        attribution: '<a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>',
+      }).addTo(map));
+      $("rdSlider").max = frames.length - 1;
+      showFrame(frames.length - 1);
+    } catch (_) {
+      $("rdTime").textContent = "雨雲データを読みこめませんでした";
+    }
+  }
+  function showRadarAt(p) {
+    if (!map) { initRadar(p); return; }
+    map.setView([p.latitude, p.longitude], map.getZoom());
+    marker.setLatLng([p.latitude, p.longitude]);
+  }
+  $("rdSlider").addEventListener("input", e => { stopPlay(); if (frames.length) showFrame(+e.target.value); });
+  $("rdPlay").addEventListener("click", () => {
+    if (!frames.length) return;
+    if (timer) { stopPlay(); return; }
+    $("rdPlay").textContent = "⏸ 止める";
+    if (frameIdx === frames.length - 1) showFrame(0);
+    timer = setInterval(() => {
+      if (frameIdx >= frames.length - 1) { stopPlay(); return; }
+      showFrame(frameIdx + 1);
+    }, 600);
   });
 
   function showMsg(text, err) { const m = $("msg"); m.textContent = text; m.className = "msg" + (err ? " err" : ""); m.hidden = !text; }
@@ -438,7 +586,9 @@ footer a { color: var(--sky); }
     try {
       data = await forecast(p);
       days = build(data);
+      hoursByDate = buildHours(data);
       render();
+      showRadarAt(p);
       showMsg("");
       try { localStorage.setItem("sorakurabe.place", JSON.stringify(p)); } catch (_) {}
     } catch (_) {
